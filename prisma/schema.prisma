@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Election {
+  id          String       @id @default(uuid())
+  name        String       // Örn: "2028 Cumhurbaşkanlığı"
+  date        DateTime
+  candidates  Candidate[]
+  ballotBoxes BallotBox[]
+  createdAt   DateTime     @default(now())
+}
+
+model Candidate {
+  id          String   @id @default(uuid())
+  name        String   // Aday veya Parti Adı
+  electionId  String
+  election    Election @relation(fields: [electionId], references: [id])
+  votes       Vote[]
+}
+
+model BallotBox {
+  id           Int      @id // Sandık No (YSK'dan gelen)
+  electionId   String
+  election     Election @relation(fields: [electionId], references: [id])
+  city         String
+  district     String
+  schoolName   String
+  votes        Vote[]
+}
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  fullName    String
+  role        String   @default("OBSERVER") // ADMIN veya OBSERVER (Gözlemci)
+  votes       Vote[]
+}
+
+model Vote {
+  id            String    @id @default(uuid())
+  ballotBoxId   Int
+  ballotBox     BallotBox @relation(fields: [ballotBoxId], references: [id])
+  candidateId   String
+  candidate     Candidate @relation(fields: [candidateId], references: [id])
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  count         Int       // Alınan oy sayısı
+  tutanakUrl    String?   // S3 linki
+  isConflicted  Boolean   @default(false) // Çapraz kontrolde hata varsa true olur
+  createdAt     DateTime  @default(now())
+
+  @@unique([ballotBoxId, candidateId, userId]) // Aynı kişi aynı adaya aynı sandıkta mükerrer oy giremez
+}
